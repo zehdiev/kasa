@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Каса</title>
+<meta name="claude:search" content="Касов апарат за малко заведение: натискаш ястията от менюто, програмата смята сметката, въвеждаш колко пари дава клиентът и показва рестото. Може да се запише име на клиента, а в дневния списък с продажби се търси по име или ястие. Има бързи бутони за банкноти, дневен оборот и редакция на цените. Прилича на POS терминал с големи бутони, в червено и бяло.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140f0e);--ink:light-dark(#1d1615,#f6efed);--mut:light-dark(#6e6260,#b4a7a4);--red:light-dark(#b3261e,#e0483e);--red2:light-dark(#8e1c16,#b3261e);--yel:#ffc53d;--card:light-dark(#f6f1f0,#231b1a);--line:light-dark(#e6dcda,#3a2e2c);--grn:light-dark(#1e7a3c,#4cc47a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.money{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--red);color:#fff;padding:14px 16px}
+header .in{max-width:1240px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:32px;line-height:1.05;font-weight:800}
+header .day{font-size:14px;opacity:.9}
+header .day b{font-size:18px}
+</style>
+<header><div class="in"><h1>Каса</h1><div class="day">Оборот днес: <b class="money" id="dayTotal">0,00 €</b> · <span id="dayCount">0</span> продажби</div></div></header>
+
+<style>
+main{max-width:1240px;margin:auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:880px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+h2{font-size:20px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ghost{background:none;color:var(--red);font-size:15px;padding:0 10px;font-weight:500}
+#menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.item{background:var(--card);border:2px solid var(--line);padding:12px;text-align:start;display:flex;flex-direction:column;justify-content:space-between;min-height:84px;position:relative}
+.item:active{transform:scale(.97)}
+.item .n{font-weight:500;font-size:17px;line-height:1.2}
+.item .p{font-weight:800;font-size:20px;color:var(--red)}
+.item .q{position:absolute;top:-8px;right:-8px;background:var(--yel);color:#1d1615;font-weight:800;border-radius:99px;min-width:28px;height:28px;display:grid;place-items:center;font-size:15px;padding:0 6px}
+.edit{background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:10px;display:grid;gap:6px}
+.edit input{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+.edit .r{display:flex;gap:6px}
+.edit .del{background:none;color:var(--red);min-height:36px;font-size:14px;padding:0 8px}
+#addItem{border:2px dashed var(--red);background:none;color:var(--red);font-weight:500;min-height:84px}
+</style>
+<main>
+<section>
+  <h2>Меню <button class="ghost" id="editBtn">Редактирай цените</button></h2>
+  <div id="menu"></div>
+</section>
+
+<style>
+.panel{background:var(--card);border-radius:18px;padding:16px;display:grid;gap:14px;align-content:start}
+@media(min-width:880px){.panel{position:sticky;top:12px}}
+#order{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#order li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;background:var(--bg);border-radius:10px;padding:4px 4px 4px 12px}
+#order .nm small{display:block;color:var(--mut);font-size:13px}
+.qty{display:flex;align-items:center;gap:2px}
+.qty button{width:40px;background:var(--card);font-size:20px;font-weight:700}
+.qty span{min-width:26px;text-align:center;font-weight:700}
+#order .sum{font-weight:700;min-width:64px;text-align:end;padding-inline-end:6px}
+.empty{color:var(--mut);text-align:center;padding:14px 0}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--line);padding-top:12px}
+.total span{font-size:18px;font-weight:500}
+.total b{font-size:40px;line-height:1;font-weight:800}
+label{font-weight:500;display:block;margin-bottom:6px}
+.payrow{display:flex;gap:8px}
+#paid{flex:1;font-size:28px;font-weight:700;padding:8px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);text-align:end;width:100%}
+.txt{width:100%;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
+#clearPaid{background:var(--bg);padding:0 14px;color:var(--mut)}
+.bills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.bills button{background:var(--bg);border:2px solid var(--line);font-weight:700}
+.bills .exact{background:var(--yel);border-color:var(--yel);color:#1d1615}
+.change{border-radius:14px;padding:14px 16px;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.change span{font-weight:500;font-size:18px}
+.change b{font-size:44px;line-height:1;font-weight:800}
+.change.ok{background:var(--grn);color:#fff}
+.change.short{background:var(--red);color:#fff}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px}
+#cancel{background:var(--bg);color:var(--mut);font-weight:500}
+#done{background:var(--red2);color:#fff;font-weight:800;font-size:19px;min-height:56px}
+#done:disabled{opacity:.45;cursor:not-allowed}
+</style>
+<section class="panel" aria-label="Сметка">
+  <h2 style="margin:0">Сметка</h2>
+  <div><label for="cust">Име на клиент <small style="color:var(--mut);font-weight:400">(по желание)</small></label><input id="cust" class="txt" placeholder="напр. Иван" autocomplete="off"></div>
+  <ul id="order"></ul>
+  <div class="total"><span>Общо</span><b class="money" id="total">0,00 €</b></div>
+  <div>
+    <label for="paid">Клиентът дава</label>
+    <div class="payrow"><input id="paid" inputmode="decimal" placeholder="0,00" autocomplete="off"><button id="clearPaid">Изчисти</button></div>
+    <div class="bills" id="bills"></div>
+  </div>
+  <div class="change" id="changeBox"><span id="changeLbl">Ресто</span><b class="money" id="change">—</b></div>
+  <div class="acts"><button id="cancel">Нова сметка</button><button id="done" disabled>Приключи продажбата</button></div>
+</section>
+</main>
+
+<style>
+.hist{max-width:1240px;margin:0 auto;padding:0 16px 40px}
+#histList{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#histList li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:8px 0;font-size:15px}
+#histList small{color:var(--mut)}
+#histList .who{display:inline-block;background:var(--yel);color:#1d1615;font-weight:700;border-radius:6px;padding:0 6px;margin-inline-end:4px}
+#histFilter{max-width:360px;margin-bottom:10px;font-size:16px}
+.hbtns{display:flex;gap:4px;flex-wrap:wrap}
+</style>
+<section class="hist">
+  <h2>Продажби днес <span class="hbtns"><button class="ghost" id="undoSale">Отмени последната</button><button class="ghost" id="clearDay">Нулирай деня</button></span></h2>
+  <input id="histFilter" class="txt" placeholder="Търси по име или ястие" autocomplete="off" aria-label="Търси в продажбите">
+  <ul id="histList"></ul>
+</section>
+
+<script>
+{
+const DEF=[["Вода",50],["Кюфте",100],["Кебапче",100],["Пържола",300],["Плескавица",180],["Адана кебап",150],["Ориз",300],["Супа",150],["Десерт",200],["Салата",100],["Гарнитура",100],["Хляб",10]];
+const $=id=>document.getElementById(id);
+const fmt=c=>(c/100).toFixed(2).replace('.',',')+' €';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parse=s=>{const v=parseFloat(String(s).replace(',','.').replace(/[^\d.]/g,''));return isNaN(v)?0:Math.round(v*100)};
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+
+let menu=load('kasa.menu',null)||DEF.map(([n,p],i)=>({id:'m'+i,n,p}));
+let hist=load('kasa.hist',{day:today(),sales:[]});
+if(hist.day!==today())hist={day:today(),sales:[]};
+let order={},paid='',editing=false;
+
+const total=()=>Object.entries(order).reduce((s,[id,q])=>{const m=menu.find(x=>x.id===id);return s+(m?m.p*q:0)},0);
+
+function drawMenu(){
+  if(editing){
+    $('menu').innerHTML=menu.map(m=>`<div class="edit" data-id="${m.id}"><input aria-label="Име" data-f="n" value="${esc(m.n)}"><div class="r"><input aria-label="Цена в евро" data-f="p" inputmode="decimal" value="${(m.p/100).toFixed(2).replace('.',',')}"><button class="del" data-del="${m.id}">Махни</button></div></div>`).join('')+`<button id="addItem">+ Добави ястие</button>`;
+  }else{
+    $('menu').innerHTML=menu.map(m=>`<button class="item" data-add="${m.id}"><span class="n">${esc(m.n)}</span><span class="p money">${fmt(m.p)}</span>${order[m.id]?`<span class="q">${order[m.id]}</span>`:''}</button>`).join('');
+  }
+  $('editBtn').textContent=editing?'Готово':'Редактирай цените';
+}
+
+function drawOrder(){
+  const ids=Object.keys(order).filter(id=>order[id]>0&&menu.find(m=>m.id===id));
+  $('order').innerHTML=ids.length?ids.map(id=>{const m=menu.find(x=>x.id===id),q=order[id];return `<li><span class="nm">${esc(m.n)}<small class="money">${fmt(m.p)} бр.</small></span><span class="qty"><button data-dec="${id}" aria-label="Едно по-малко">−</button><span>${q}</span><button data-inc="${id}" aria-label="Едно повече">+</button></span><span class="sum money">${fmt(m.p*q)}</span></li>`}).join(''):'<li class="empty" style="display:block;background:none">Натиснете ястие от менюто</li>';
+  const t=total();$('total').textContent=fmt(t);
+  const p=parse(paid),box=$('changeBox');
+  box.className='change';
+  if(!t||!paid){$('changeLbl').textContent='Ресто';$('change').textContent='—'}
+  else if(p>=t){box.classList.add('ok');$('changeLbl').textContent='Ресто';$('change').textContent=fmt(p-t)}
+  else{box.classList.add('short');$('changeLbl').textContent='Не достигат';$('change').textContent=fmt(t-p)}
+  $('done').disabled=!t||(paid!==''&&p<t);
+  $('done').textContent=t&&paid===''?'Приключи (точна сума)':'Приключи продажбата';
+}
+
+function drawHist(){
+  const s=hist.sales;
+  $('dayTotal').textContent=fmt(s.reduce((a,x)=>a+x.t,0));
+  $('dayCount').textContent=s.length;
+  const f=$('histFilter').value.trim().toLowerCase();
+  const list=s.slice().reverse().filter(x=>!f||((x.name||'')+' '+x.items).toLowerCase().includes(f));
+  $('histList').innerHTML=list.length?list.map(x=>`<li><span>${esc(x.time)} · ${x.name?`<span class="who">${esc(x.name)}</span>`:''}<small>${esc(x.items)}</small></span><b class="money">${fmt(x.t)}</b></li>`).join(''):`<li><small>${s.length?'Няма съвпадения.':'Още няма продажби днес.'}</small></li>`;
+}
+function draw(){drawMenu();drawOrder();drawHist()}
+
+$('bills').innerHTML=[50,100,200,500,1000,2000,5000].map(c=>`<button data-bill="${c}" class="money">+${c<100?'0,50':c/100}</button>`).join('')+'<button class="exact" data-exact>Точно</button>';
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.add){order[d.add]=(order[d.add]||0)+1;draw()}
+  else if(d.inc){order[d.inc]++;draw()}
+  else if(d.dec){order[d.dec]--;if(order[d.dec]<=0)delete order[d.dec];draw()}
+  else if(d.bill){paid=((parse(paid)+ +d.bill)/100).toFixed(2).replace('.',',');$('paid').value=paid;drawOrder()}
+  else if('exact' in d){paid=(total()/100).toFixed(2).replace('.',',');$('paid').value=paid;drawOrder()}
+  else if(d.del){menu=menu.filter(m=>m.id!==d.del);delete order[d.del];save('kasa.menu',menu);drawMenu()}
+});
+$('menu').addEventListener('input',e=>{
+  const w=e.target.closest('.edit'),m=w&&menu.find(x=>x.id===w.dataset.id);if(!m)return;
+  if(e.target.dataset.f==='n')m.n=e.target.value;else m.p=parse(e.target.value);
+  save('kasa.menu',menu);
+});
+$('menu').addEventListener('click',e=>{if(e.target.id==='addItem'){menu.push({id:'m'+Date.now(),n:'Ново ястие',p:100});save('kasa.menu',menu);drawMenu()}});
+$('editBtn').onclick=()=>{editing=!editing;draw()};
+$('paid').addEventListener('input',e=>{paid=e.target.value;drawOrder()});
+$('clearPaid').onclick=()=>{paid='';$('paid').value='';drawOrder()};
+const reset=()=>{order={};paid='';$('paid').value='';$('cust').value='';draw()};
+$('histFilter').addEventListener('input',drawHist);
+$('cancel').onclick=reset;
+$('done').onclick=()=>{
+  const t=total();if(!t)return;
+  const d=new Date();
+  hist.sales.push({t,name:$('cust').value.trim(),time:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),items:Object.entries(order).map(([id,q])=>{const m=menu.find(x=>x.id===id);return m?`${m.n}${q>1?' ×'+q:''}`:''}).filter(Boolean).join(', ')});
+  save('kasa.hist',hist);reset();
+};
+$('undoSale').onclick=()=>{hist.sales.pop();save('kasa.hist',hist);drawHist()};
+let arm=0;
+$('clearDay').onclick=e=>{
+  if(!arm){arm=1;e.target.textContent='Натиснете пак за потвърждение';setTimeout(()=>{arm=0;e.target.textContent='Нулирай деня'},3000);return}
+  arm=0;hist={day:today(),sales:[]};save('kasa.hist',hist);e.target.textContent='Нулирай деня';drawHist();
+};
+
+const h=window.claude?.hot;
+h?.snapshot?.(()=>({order,paid,cust:$('cust').value}));
+const start=d=>{if(d&&d.order){order=d.order;paid=d.paid||'';$('paid').value=paid;$('cust').value=d.cust||''}draw()};
+h?.ready?h.ready(start):start(h?.data??{});
+}
+</script>
+</body>
+</html>
